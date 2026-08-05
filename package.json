@@ -1,0 +1,86 @@
+{
+  "name": "bigtech-rotk-ai-romance",
+  "private": true,
+  "version": "1.0.0",
+  "description": "빅테크 삼국지: AI 연의 — IT BigTech Project Management Strategy Simulator",
+  "author": "Project Simulator",
+  "main": "electron/main.cjs",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "electron:dev": "vite",
+    "electron:build": "tsc && vite build && electron-builder --win portable",
+    "generate:roster": "node scripts/generate-roster-portraits.mjs",
+    "generate:audio": "node scripts/generate-bgm.mjs && node scripts/generate-ambient.mjs",
+    "generate:assets": "npm run generate:roster && npm run generate:audio",
+    "dist": "tsc && vite build && electron-builder --win",
+    "dist:portable": "tsc && vite build && electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.projectsimulator.bigtech-rotk",
+    "productName": "BigTech ROTK AI Romance",
+    "copyright": "Copyright © 2024-2026 Project Simulator",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "빅테크 삼국지 AI 연의"
+    },
+    "portable": {
+      "artifactName": "BigTech-ROTK-AI-Romance-Portable.exe"
+    }
+  },
+  "dependencies": {
+    "@types/canvas-confetti": "^1.9.0",
+    "canvas-confetti": "^1.9.4",
+    "clsx": "^2.1.1",
+    "jimp": "^1.6.1",
+    "lucide-react": "^0.475.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zustand": "^5.0.3"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.8",
+    "@types/react-dom": "^19.0.3",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.5.4",
+    "electron": "^34.0.0",
+    "electron-builder": "^25.1.8",
+    "pngjs": "^7.0.0",
+    "postcss": "^8.5.25",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0"
+  }
+}

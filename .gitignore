@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+release/
+*.exe
+*.blockmap
+
+# Local env / OS
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+*.log
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Electron / caches
+.cache/
+out/
+
+# Heavy local-only media (Electron 3GB package) — too large for GitHub/Vercel
+# Web deploy uses portrait fallbacks; BGM is optional and fails soft.
+public/audio/
+public/art/roster/
+
+# Vercel
+.vercel/
