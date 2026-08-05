@@ -1,0 +1,12 @@
+# Keep Vercel uploads under size limits (local Electron assets ~3GB+)
+node_modules
+.vercel
+dist
+release
+public/audio
+public/art/roster
+.git
+*.exe
+*.wav
+*.mp3
+*.flac
