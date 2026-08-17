@@ -370,6 +370,45 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       taskProgressMultiplier = 0.85;
     }
 
+    // --- RACI Matrix Active Governance & Operational Synergy ---
+    const workPackages = get().workPackages;
+    const validWps = workPackages.filter(
+      wp => wp.raci.filter(r => r.code === 'A').length === 1 && wp.raci.some(r => r.code === 'R')
+    );
+    const isRaciPerfect = workPackages.length > 0 && validWps.length === workPackages.length;
+    const isRaciPoor = workPackages.length > 0 && validWps.length < Math.ceil(workPackages.length / 2);
+
+    if (isRaciPerfect) {
+      taskProgressMultiplier *= 1.2; // +20% task speed from clear R&R governance
+      dailyBurnMultiplier *= 0.9;   // -10% burn discount from operational efficiency
+      playerFac.slaRate = Math.min(99.9, Math.round((playerFac.slaRate + 0.03) * 100) / 100);
+    } else if (isRaciPoor) {
+      taskProgressMultiplier *= 0.85; // approval bottlenecks
+      playerFac.techDebt = Math.min(100, Math.round((playerFac.techDebt + 0.15) * 10) / 10);
+    }
+
+    // Active Work Package Benefits
+    validWps.forEach(wp => {
+      if (wp.id === 'wp_1_1') playerFac.computeH100 += 20;
+      else if (wp.id === 'wp_1_2') playerFac.slaRate = Math.min(99.9, playerFac.slaRate + 0.02);
+      else if (wp.id === 'wp_2_1') {
+        playerFac.slaRate = Math.min(99.9, playerFac.slaRate + 0.03);
+        playerFac.techDebt = Math.max(0, playerFac.techDebt - 0.1);
+      } else if (wp.id === 'wp_2_2') playerFac.techDebt = Math.max(0, playerFac.techDebt - 0.15);
+      else if (wp.id === 'wp_3_1') playerFac.powerCapacityGW = Math.round((playerFac.powerCapacityGW + 0.005) * 1000) / 1000;
+      else if (wp.id === 'wp_4_1') playerFac.capitalRunway += 0.15;
+      else if (wp.id === 'wp_5_1') dailyBurnMultiplier *= 0.97;
+    });
+
+    // --- Crisis Playbook Active Shield & Stability ---
+    const playbooks = get().crisisPlaybooks;
+    const avgPlaybookReadiness =
+      playbooks.reduce((s, p) => s + p.readinessScore, 0) / Math.max(1, playbooks.length);
+    if (avgPlaybookReadiness >= 70) {
+      playerFac.slaRate = Math.min(99.9, Math.round((playerFac.slaRate + 0.02) * 100) / 100);
+      playerFac.techDebt = Math.max(0, Math.round((playerFac.techDebt - 0.1) * 10) / 10);
+    }
+
     const totalDailyBurnK = (playerFac.dailyBurnRate + dailySalaryTotalK + warBurnBonusK) * dailyBurnMultiplier;
     playerFac.capitalRunway -= totalDailyBurnK / 1000;
 
@@ -440,6 +479,50 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       const isDone = newCompleted >= task.requiredPoints;
       const nextStatus: AgileTaskStatus = isDone ? 'done' : 'in_progress';
 
+      if (isDone) {
+        let rewardKo = '';
+        let rewardEn = '';
+        if (task.type === 'Infrastructure') {
+          playerFac.computeH100 += 150;
+          playerFac.computeBlackwell += 30;
+          playerFac.capitalRunway += 15;
+          rewardKo = 'H100 GPU +150, Blackwell +30, 런웨이 +$15M';
+          rewardEn = 'H100 GPU +150, Blackwell +30, Runway +$15M';
+        } else if (task.type === 'SecurityAudit') {
+          playerFac.techDebt = Math.max(0, playerFac.techDebt - 5.0);
+          playerFac.slaRate = Math.min(99.9, Math.round((playerFac.slaRate + 0.3) * 100) / 100);
+          rewardKo = '기술부채 -5.0, SLA +0.3%';
+          rewardEn = 'Tech Debt -5.0, SLA +0.3%';
+        } else if (task.type === 'SOPDocs') {
+          playerFac.techDebt = Math.max(0, playerFac.techDebt - 3.0);
+          rewardKo = '기술부채 -3.0, 표준 SOP 확립';
+          rewardEn = 'Tech Debt -3.0, Standard SOP Established';
+        } else if (task.type === 'PostTraining') {
+          playerFac.capitalRunway += 25;
+          rewardKo = '런웨이 +$25M (모델 서비스 출시 수입), 시장 파워 상승';
+          rewardKo = 'Runway +$25M (Model Release Revenue), Market Power Boost';
+        } else if (task.type === 'LegacyIntegration') {
+          playerFac.capitalRunway += 35;
+          playerFac.techDebt = Math.max(0, playerFac.techDebt - 4.0);
+          rewardKo = '런웨이 +$35M (엔터프라이즈 B2B 계약), 기술부채 -4.0';
+          rewardEn = 'Runway +$35M (Enterprise B2B Contract), Tech Debt -4.0';
+        } else if (task.type === 'Quantization') {
+          playerFac.capitalRunway += 20;
+          playerFac.slaRate = Math.min(99.9, Math.round((playerFac.slaRate + 0.2) * 100) / 100);
+          rewardKo = '런웨이 +$20M, SLA +0.2%';
+          rewardEn = 'Runway +$20M, SLA +0.2%';
+        }
+
+        get().addLog(
+          logMsg(
+            get().locale,
+            `🎉 [Sprint Task 완료 보상] '${task.title}' 완수! (${rewardKo})`,
+            `🎉 [Task Reward] '${taskTitle(task, scenario.id, 'en')}' Completed! (${rewardEn})`
+          ),
+          'success'
+        );
+      }
+
       return {
         ...task,
         completedPoints: Math.round(newCompleted * 10) / 10,
@@ -483,19 +566,35 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       nextDayInSprint = 1;
       nextSprintNumber += 1;
 
+      const doneInSprint = tasksAfterSpawn.filter(t => t.status === 'done');
+      const sprintVelocity = doneInSprint.reduce((s, t) => s + (t.storyPoints || 0), 0);
+
       const updatedOfficers = { ...officers };
       Object.keys(updatedOfficers).forEach(id => {
-        if (updatedOfficers[id].onboardingPenaltySprints > 0) {
-          updatedOfficers[id].onboardingPenaltySprints -= 1;
+        if (updatedOfficers[id].factionId === playerFactionId) {
+          if (sprintVelocity >= 10) {
+            updatedOfficers[id].loyalty = Math.min(100, updatedOfficers[id].loyalty + 5);
+            updatedOfficers[id].energy = Math.min(100, updatedOfficers[id].energy + 10);
+          }
+          if (updatedOfficers[id].onboardingPenaltySprints > 0) {
+            updatedOfficers[id].onboardingPenaltySprints -= 1;
+          }
         }
       });
+      if (sprintVelocity >= 10) {
+        playerFac.capitalRunway += 40; // $40M Innovation Grant
+      }
       set({ officers: updatedOfficers });
 
       get().addLog(
         logMsg(
           locale,
-          `[Agile Sprint] 제 ${sprintNumber} 스프린트가 완료되고 제 ${nextSprintNumber} 스프린트가 개시되었습니다!`,
-          `[Agile Sprint] Sprint ${sprintNumber} completed — Sprint ${nextSprintNumber} has begun!`
+          `🚀 [Sprint Retrospective] 제 ${sprintNumber} 스프린트 완료! (속도: ${sprintVelocity} pt) ${
+            sprintVelocity >= 10 ? '→ 혁신 보상금 +$40M 및 장수 사기/충성도 상승!' : ''
+          }`,
+          `🚀 [Sprint Retrospective] Sprint ${sprintNumber} completed! (Velocity: ${sprintVelocity} pt) ${
+            sprintVelocity >= 10 ? '→ +$40M Innovation Bonus & Morale Boost!' : ''
+          }`
         ),
         'success'
       );
@@ -529,11 +628,27 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const eventChance = difficulty === 'easy' ? 0.02 : difficulty === 'hard' ? 0.08 : 0.05;
     if (Math.random() < eventChance) {
       const randomEvt = RISK_EVENTS[Math.floor(Math.random() * RISK_EVENTS.length)];
-      triggeredEvent = randomEvt;
-      get().addLog(
-        logMsg(locale, `🚨 돌발 위기 경보: ${randomEvt.aiEventName}`, `🚨 Crisis alert: ${eventAiName(randomEvt, 'en')}`),
-        'danger'
-      );
+      
+      const playbooks = get().crisisPlaybooks;
+      const matchedPb = playbooks.find(p => p.triggerEventId === randomEvt.id);
+      if (matchedPb && matchedPb.readinessScore >= 75) {
+        // Auto-intercepted by Crisis Shield!
+        get().addLog(
+          logMsg(
+            locale,
+            `🛡️ [위기대응 매뉴얼 자동 방어] 매뉴얼 '${matchedPb.name}' (준비도 ${matchedPb.readinessScore}%)가 발동되어 위기 '${randomEvt.aiEventName}' 피해를 80% 무력화하고 자동 제압했습니다!`,
+            `🛡️ [Crisis Playbook Auto-Defense] Playbook '${matchedPb.nameEn}' (Readiness ${matchedPb.readinessScore}%) intercepted crisis '${eventAiName(randomEvt, 'en')}' with 80% damage reduction!`
+          ),
+          'success'
+        );
+        playerFac.capitalRunway = Math.max(0, playerFac.capitalRunway - 5); // Minimal mitigation cost
+      } else {
+        triggeredEvent = randomEvt;
+        get().addLog(
+          logMsg(locale, `🚨 돌발 위기 경보: ${randomEvt.aiEventName}`, `🚨 Crisis alert: ${eventAiName(randomEvt, 'en')}`),
+          'danger'
+        );
+      }
     }
 
     // Dynamic Market Share & Rival Economy Simulation Loop

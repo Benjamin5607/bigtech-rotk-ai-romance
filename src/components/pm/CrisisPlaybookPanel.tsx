@@ -98,6 +98,11 @@ export const CrisisPlaybookPanel: React.FC = () => {
     setEditing({ ...editing, steps });
   };
 
+  const avgReadiness = useMemo(() => {
+    if (crisisPlaybooks.length === 0) return 0;
+    return Math.round(crisisPlaybooks.reduce((s, p) => s + p.readinessScore, 0) / crisisPlaybooks.length);
+  }, [crisisPlaybooks]);
+
   return (
     <div className="space-y-6 pb-12">
       <div className="rotk-box p-5 rounded-xl flex flex-wrap items-center justify-between gap-4">
@@ -118,6 +123,30 @@ export const CrisisPlaybookPanel: React.FC = () => {
           <Plus className="w-4 h-4" />
           {t('crisis_add', locale)}
         </button>
+      </div>
+
+      {/* Active AI Crisis Shield Banner */}
+      <div className={`rotk-box p-4 rounded-xl flex items-center justify-between gap-4 border ${avgReadiness >= 75 ? 'border-emerald-500/40 bg-emerald-950/20' : 'border-amber-500/40 bg-amber-950/20'}`}>
+        <div className="flex items-center gap-3">
+          <div className={`p-3 rounded-xl ${avgReadiness >= 75 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}`}>
+            <Siren className="w-6 h-6 animate-pulse" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h3 className="font-black text-slate-100 text-sm">
+                {locale === 'ko' ? '🛡️ AI 위기 자동 방어막 시스템' : '🛡️ AI Crisis Defense Shield'}
+              </h3>
+              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${avgReadiness >= 75 ? 'bg-emerald-500 text-slate-950' : 'bg-amber-500 text-slate-950'}`}>
+                {locale === 'ko' ? `평균 준비도 ${avgReadiness}%` : `Avg Readiness ${avgReadiness}%`}
+              </span>
+            </div>
+            <p className="text-xs text-slate-300 mt-1">
+              {avgReadiness >= 75
+                ? (locale === 'ko' ? '✅ 매뉴얼 준비도 75% 이상! 돌발 위기 발생 시 AI 방어막이 피해를 80% 자동 차단하고 제압합니다.' : '✅ Playbook Readiness >= 75%! AI Shield automatically neutralizes 80% of crisis damage.')
+                : (locale === 'ko' ? '⚠️ 훈련(Drill)을 실시하여 매뉴얼 준비도를 75% 이상으로 높이면 돌발 위기가 자동으로 차단됩니다.' : '⚠️ Run drills to boost playbook readiness above 75% for automated crisis interception.')}
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* Standards reference strip */}

@@ -107,6 +107,43 @@ export const SprintBoard: React.FC = () => {
         </div>
       </div>
 
+      {/* Sprint Velocity & Retrospective Progress Bar */}
+      {(() => {
+        const finishedTasks = tasks.filter(t => t.status === 'done');
+        const currentVelocity = finishedTasks.reduce((s, t) => s + (t.storyPoints || 0), 0);
+        return (
+          <div className="rotk-box p-4 rounded-xl flex flex-wrap items-center justify-between gap-4 border border-amber-500/30 bg-amber-950/20">
+            <div className="flex items-center gap-3">
+              <div className="p-3 rounded-xl bg-amber-500/20 text-amber-400 font-bold font-mono text-sm">
+                Sprint {sprintNumber} ({dayInSprint}/10일)
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="font-bold text-slate-100 text-sm">
+                    {locale === 'ko' ? '🚀 스프린트 속도(Velocity) & 회고 보상 목표' : '🚀 Sprint Velocity & Retrospective Goal'}
+                  </h3>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${currentVelocity >= 10 ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>
+                    {currentVelocity} / 10 Story Points
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300 mt-1">
+                  {currentVelocity >= 10
+                    ? (locale === 'ko' ? '🎉 이번 스프린트 완료 목표 달성! 스프린트 종료 시 혁신 지원금 +$40M 및 장수 사기/충성도 상승이 지급됩니다.' : '🎉 Velocity goal achieved! +$40M Innovation Bonus & Loyalty boost will be awarded at sprint end.')
+                    : (locale === 'ko' ? '💡 테스크를 완료하여 10 Story Points를 채우면 스프린트 회고 시 $40M 보너스가 지급됩니다.' : '💡 Complete tasks to hit 10 Story Points for a $40M Retrospective Bonus at sprint end.')}
+                </p>
+              </div>
+            </div>
+
+            <div className="w-full md:w-48 bg-slate-950 h-2.5 rounded-full overflow-hidden border border-slate-800">
+              <div
+                className="bg-gradient-to-r from-amber-500 to-emerald-400 h-full transition-all duration-500"
+                style={{ width: `${Math.min(100, (currentVelocity / 10) * 100)}%` }}
+              />
+            </div>
+          </div>
+        );
+      })()}
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {columns.map(col => {
           const colTasks = tasks.filter(t => t.status === col.status);
@@ -182,6 +219,19 @@ export const SprintBoard: React.FC = () => {
                       </div>
 
                       <p className="text-[11px] text-slate-400 line-clamp-2">{localizedTaskDesc(task, scenario.id, locale)}</p>
+
+                      {/* Task Completion Reward Badge */}
+                      <div className="text-[10px] font-mono text-emerald-400 bg-emerald-950/40 px-2 py-1 rounded border border-emerald-500/30 flex items-center gap-1">
+                        <span className="font-bold">🎁 완료 보상:</span>
+                        <span>
+                          {task.type === 'Infrastructure' ? 'H100+150, Blackwell+30, $15M' :
+                           task.type === 'SecurityAudit' ? '기술부채 -5.0, SLA +0.3%' :
+                           task.type === 'SOPDocs' ? '기술부채 -3.0, SOP 확립' :
+                           task.type === 'PostTraining' ? '$25M 수입, 점유율 상승' :
+                           task.type === 'LegacyIntegration' ? '$35M 계약, 기술부채 -4.0' :
+                           '런웨이 +$20M, SLA +0.2%'}
+                        </span>
+                      </div>
 
                       {task.acceptanceCriteria && task.acceptanceCriteria.length > 0 && (
                         <div className="text-[10px] text-slate-500">

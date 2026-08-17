@@ -127,18 +127,41 @@ export const RaciMatrix: React.FC = () => {
           ))}
         </div>
 
-        <div className={`rotk-box p-4 rounded-xl text-xs ${validation.ok ? 'border-emerald-500/40' : 'border-rose-500/40'}`}>
-          <div className="font-bold text-slate-200 mb-2 flex items-center gap-2">
-            {validation.ok ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-            ) : (
-              <AlertTriangle className="w-4 h-4 text-rose-400" />
-            )}
-            {t('raci_validation', locale)}
+        <div className={`rotk-box p-4 rounded-xl text-xs ${validation.ok ? 'border-emerald-500/40 bg-emerald-950/20' : 'border-rose-500/40 bg-rose-950/20'}`}>
+          <div className="font-bold text-slate-200 mb-2 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              {validation.ok ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 text-rose-400" />
+              )}
+              <span>{t('raci_validation', locale)}</span>
+            </div>
+            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${validation.ok ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'}`}>
+              {validation.ok ? (locale === 'ko' ? '🏆 거버넌스 완벽' : '🏆 Governance Active') : (locale === 'ko' ? '⚠️ R&R 불명확' : '⚠️ Governance Gap')}
+            </span>
           </div>
-          <p className={validation.ok ? 'text-emerald-300' : 'text-rose-300'}>
-            {validation.ok ? t('raci_valid_ok', locale) : t('raci_valid_fail', locale)}
-          </p>
+
+          {validation.ok ? (
+            <div className="text-emerald-300 space-y-1.5">
+              <p>✅ {t('raci_valid_ok', locale)}</p>
+              <div className="text-[11px] text-emerald-200 bg-emerald-900/40 p-2.5 rounded border border-emerald-500/40 font-mono">
+                {locale === 'ko'
+                  ? '🎯 [실시간 거버넌스 시너지 버프]: 테스크 작업 속도 +20% | 런웨이 소모 -10% | 일일 SLA +0.03% 상승 적용 중!'
+                  : '🎯 [Live Governance Synergy]: Task Speed +20% | Runway Burn -10% | Daily SLA +0.03%'}
+              </div>
+            </div>
+          ) : (
+            <div className="text-rose-300 space-y-1.5">
+              <p>❌ {t('raci_valid_fail', locale)}</p>
+              <div className="text-[11px] text-rose-200 bg-rose-900/40 p-2.5 rounded border border-rose-500/40">
+                {locale === 'ko'
+                  ? '⚠️ R&R 결손으로 의사결정 병목 발생: 테스크 속도 -15% | 일일 기술 부채 +0.15 누적'
+                  : '⚠️ Approval bottleneck: Task Speed -15% | Daily Tech Debt +0.15'}
+              </div>
+            </div>
+          )}
+
           {!validation.ok && (
             <ul className="mt-2 space-y-1 text-slate-400">
               {validation.issues.map(wp => (
@@ -196,7 +219,18 @@ export const RaciMatrix: React.FC = () => {
               {workPackages.map(wp => (
                 <tr key={wp.id} className="border-b border-slate-900/80 hover:bg-slate-900/40">
                   <td className="p-2 sticky left-0 bg-[#131a2a] z-10">
-                    <div className="font-mono text-amber-400 text-[10px]">{wp.wbsCode}</div>
+                    <div className="flex items-center gap-1.5 font-mono text-amber-400 text-[10px]">
+                      <span>{wp.wbsCode}</span>
+                      <span className="bg-amber-500/10 text-amber-300 px-1 rounded border border-amber-500/20 text-[9px]">
+                        {wp.id === 'wp_1_1' ? '⚡ H100 GPU +20/일' :
+                         wp.id === 'wp_1_2' ? '📈 SLA +0.02%/일' :
+                         wp.id === 'wp_2_1' ? '🛡️ SLA +0.03%, 기술부채 -0.1/일' :
+                         wp.id === 'wp_2_2' ? '🛠️ 기술부채 -0.15/일' :
+                         wp.id === 'wp_3_1' ? '🔌 전력 +0.005 GW/일' :
+                         wp.id === 'wp_4_1' ? '💵 B2B 매출 +$0.15M/일' :
+                         wp.id === 'wp_5_1' ? '📉 번레이트 -3%' : '✨ 작업효율 +10%'}
+                      </span>
+                    </div>
                     <div className="font-semibold text-slate-100">
                       {locale === 'ko' ? wp.name : wp.nameEn}
                     </div>
