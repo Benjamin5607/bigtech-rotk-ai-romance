@@ -39,6 +39,7 @@ import {
   OPEN_TASK_TARGET
 } from '../data/taskBacklog';
 import { DifficultyMode } from '../types/game';
+import { updateMarketSharesAndSimulateRivals } from '../utils/marketEngine';
 
 function logMsg(locale: Locale, ko: string, en: string): string {
   return locale === 'en' ? en : ko;
@@ -535,17 +536,37 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       );
     }
 
+    // Dynamic Market Share & Rival Economy Simulation Loop
+    const marketRes = updateMarketSharesAndSimulateRivals({
+      factions: updatedFactions,
+      playerFactionId,
+      tasks: tasksAfterSpawn,
+      scenario: updatedScenario,
+      provinces: updatedProvinces,
+      officers,
+      gameDay: gameDay + 1,
+      currentDate: newDateStr,
+      difficulty,
+      locale
+    });
+
+    marketRes.newLogs.forEach(l => get().addLog(l.message, l.type));
+
+    const finalGameStatus = marketRes.gameStatus !== 'playing' ? marketRes.gameStatus : gameStatus;
+
     set({
       gameDay: gameDay + 1,
       currentDate: newDateStr,
       sprintNumber: nextSprintNumber,
       dayInSprint: nextDayInSprint,
-      factions: updatedFactions,
+      factions: marketRes.factions,
       tasks: tasksAfterSpawn,
       scenario: updatedScenario,
-      provinces: updatedProvinces,
+      provinces: marketRes.provinces,
+      officers: marketRes.officers,
       activeEvent: triggeredEvent,
-      isPaused: triggeredEvent !== null ? true : get().isPaused
+      gameStatus: finalGameStatus,
+      isPaused: triggeredEvent !== null || finalGameStatus !== 'playing' ? true : get().isPaused
     });
   },
 

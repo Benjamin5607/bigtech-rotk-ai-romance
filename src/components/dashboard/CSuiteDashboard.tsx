@@ -305,7 +305,9 @@ export const CSuiteDashboard: React.FC = () => {
               <div
                 key={fac.id}
                 className={`p-3 rounded-lg border transition ${
-                  fac.id === playerFactionId
+                  fac.isBankrupt
+                    ? 'bg-rose-950/20 border-rose-900/50 opacity-60'
+                    : fac.id === playerFactionId
                     ? 'bg-amber-500/10 border-amber-500/50'
                     : 'bg-slate-900/60 border-slate-800'
                 }`}
@@ -315,21 +317,31 @@ export const CSuiteDashboard: React.FC = () => {
                     <img
                       src={FACTION_EMBLEMS[fac.id]}
                       alt=""
-                      className="w-7 h-7 rounded-full object-cover border border-slate-700"
+                      className="w-7 h-7 rounded-full object-cover border border-slate-700 grayscale-[0.5]"
                     />
-                    <span style={{ color: fac.color }}>{factionName(fac, locale)}</span>
+                    <span style={{ color: fac.isBankrupt ? '#94a3b8' : fac.color }}>{factionName(fac, locale)}</span>
                     {fac.id === playerFactionId && (
                       <span className="text-[10px] bg-amber-500 text-slate-950 font-bold px-1.5 rounded">{t('player', locale)}</span>
                     )}
+                    {fac.isBankrupt && (
+                      <span className="text-[10px] bg-rose-500/20 text-rose-400 font-bold px-1.5 rounded border border-rose-500/40">
+                        {locale === 'ko' ? '💥 파산/부도' : '💥 BANKRUPT'}
+                      </span>
+                    )}
                   </div>
-                  <span className="font-mono text-slate-200">{fac.marketShare}%</span>
+                  <span className="font-mono text-slate-200">{fac.isBankrupt ? '0%' : `${fac.marketShare}%`}</span>
                 </div>
 
                 <div className="w-full bg-slate-950 rounded-full h-2 overflow-hidden">
                   <div
                     className="h-full rounded-full transition-all duration-500"
-                    style={{ width: `${fac.marketShare}%`, backgroundColor: fac.color }}
+                    style={{ width: `${fac.isBankrupt ? 0 : fac.marketShare}%`, backgroundColor: fac.isBankrupt ? '#475569' : fac.color }}
                   />
+                </div>
+
+                <div className="flex justify-between items-center text-[10px] font-mono text-slate-400 mt-1.5 pt-1 border-t border-slate-800/60">
+                  <span>Runway: <b className={fac.isBankrupt ? 'text-rose-400 font-bold' : 'text-amber-300'}>${Math.round(fac.capitalRunway)}M</b></span>
+                  <span>GPUs: <b className="text-cyan-300">{(fac.computeH100 + fac.computeBlackwell * 2).toLocaleString()}</b></span>
                 </div>
               </div>
             ))}

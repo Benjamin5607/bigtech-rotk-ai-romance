@@ -150,6 +150,7 @@ export interface Faction {
   marketShare: number;      // 시장 점유율 (%)
   techDebt: number;         // 기술 부채 지수 (0-100)
   slaRate: number;          // SLA 서비스 유지율 (%)
+  isBankrupt?: boolean;
   color: string;            // Tailwind/HEX 테마색
   logoSymbol: string;
 }
