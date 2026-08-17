@@ -24,6 +24,7 @@ import { ART, FACTION_EMBLEMS } from '../../data/art';
 import { FactionId } from '../../types/game';
 import { t } from '../../i18n/dictionary';
 import { scenarioTitle, scenarioStory, phaseName, phaseDesc, factionName } from '../../i18n/content';
+import { AutoAssignModal } from '../common/AutoAssignModal';
 
 export const CSuiteDashboard: React.FC = () => {
   const {
@@ -41,6 +42,7 @@ export const CSuiteDashboard: React.FC = () => {
   const [gpuType, setGpuType] = useState<'H100' | 'Blackwell'>('Blackwell');
   const [gpuQty, setGpuTypeQty] = useState<number>(5000);
   const [showGpuModal, setShowGpuModal] = useState(false);
+  const [showAutoAssignModal, setShowAutoAssignModal] = useState(false);
 
   const playerFac = factions[playerFactionId];
   const activePhase = scenario.phases.find(p => p.status === 'in_progress' || p.status === 'gate_review') || scenario.phases[0];
@@ -98,13 +100,13 @@ export const CSuiteDashboard: React.FC = () => {
             <button
               onClick={() => {
                 playSound('click');
-                useGameStore.getState().autoAssignOfficersToTasks();
+                setShowAutoAssignModal(true);
               }}
               className="px-3 py-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 font-bold text-xs rounded-lg flex items-center gap-1.5 transition cursor-pointer"
-              title={locale === 'ko' ? '능력치 우수 장수를 적재적소 과제에 위임합니다' : 'Auto-assign top officers to tasks'}
+              title={locale === 'ko' ? '전략 기준을 선택하여 장수를 과제에 자동 위임합니다' : 'Auto-assign officers using custom strategy'}
             >
-              <Bot className="w-4 h-4" />
-              <span>{locale === 'ko' ? '🤖 장수 과제 자동위임' : '🤖 Auto Assign Tasks'}</span>
+              <Bot className="w-4 h-4 text-emerald-400" />
+              <span>{locale === 'ko' ? '🤖 장수 과제 자동어사인 전략' : '🤖 Auto Assign Tasks Strategy'}</span>
             </button>
 
             <button
@@ -467,6 +469,11 @@ export const CSuiteDashboard: React.FC = () => {
           </div>
         </div>
       )}
+      {/* Auto Assign Modal */}
+      <AutoAssignModal
+        isOpen={showAutoAssignModal}
+        onClose={() => setShowAutoAssignModal(false)}
+      />
     </div>
   );
 };

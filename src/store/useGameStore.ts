@@ -38,7 +38,7 @@ import {
   templateToTask,
   OPEN_TASK_TARGET
 } from '../data/taskBacklog';
-import { DifficultyMode } from '../types/game';
+import { DifficultyMode, AutoAssignOptions, AutoAssignStrategy } from '../types/game';
 import { updateMarketSharesAndSimulateRivals } from '../utils/marketEngine';
 
 function logMsg(locale: Locale, ko: string, en: string): string {
@@ -131,7 +131,7 @@ interface GameStoreState {
   setDifficultyMode: (mode: DifficultyMode) => void;
   setShowGuideModal: (show: boolean) => void;
   setShowGlossaryModal: (show: boolean) => void;
-  autoAssignOfficersToTasks: () => { count: number };
+  autoAssignOfficersToTasks: (options?: AutoAssignOptions) => { count: number };
   autoConfigureRaciMatrix: () => { count: number };
   autoStationCityGarrisons: () => { count: number };
   advanceSprint: () => void;
@@ -1398,49 +1398,145 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   setShowGuideModal: (show) => set({ showGuideModal: show }),
   setShowGlossaryModal: (show) => set({ showGlossaryModal: show }),
 
-  autoAssignOfficersToTasks: () => {
+  autoAssignOfficersToTasks: (options) => {
+    const {
+      strategy = 'stat_specialist',
+      maxOfficersPerTask = 2,
+      overwriteExisting = false
+    } = options || {};
+
     const { tasks, officers, playerFactionId, locale, addLog } = get();
     const myOfficers = Object.values(officers).filter(o => o.factionId === playerFactionId && !o.burnout);
     if (myOfficers.length === 0) return { count: 0 };
 
-    let assignedCount = 0;
-    const updatedTasks = tasks.map(task => {
-      if (task.status === 'done' || task.assignedOfficerIds.length > 0) return task;
+    // Track how many tasks each officer gets assigned in this run to avoid overloading a single officer
+    const officerLoadMap: Record<string, number> = {};
+    myOfficers.forEach(o => { officerLoadMap[o.id] = 0; });
 
-      // Match best stat for task type
-      const sorted = [...myOfficers].sort((a, b) => {
-        let statA = a.stats.architecture;
-        let statB = b.stats.architecture;
-        if (task.type === 'Infrastructure') {
-          statA = a.stats.infraCompute;
-          statB = b.stats.infraCompute;
-        } else if (task.type === 'PostTraining' || task.type === 'Quantization') {
-          statA = a.stats.promptFineTuning;
-          statB = b.stats.promptFineTuning;
-        } else if (task.type === 'SOPDocs') {
-          statA = a.stats.sopDocs;
-          statB = b.stats.sopDocs;
-        } else if (task.type === 'SecurityAudit') {
-          statA = a.stats.orgComm;
-          statB = b.stats.orgComm;
+    let targetTasks = [...tasks];
+
+    // Priority first strategy sorts tasks by urgency before assigning
+    if (strategy === 'priority_first') {
+      const priorityOrder: Record<string, number> = { P0: 4, P1: 3, P2: 2, P3: 1 };
+      const complexityOrder: Record<string, number> = { Critical: 4, Hard: 3, Medium: 2, Easy: 1 };
+
+      targetTasks.sort((a, b) => {
+        const pA = priorityOrder[a.priority || 'P2'] || 2;
+        const pB = priorityOrder[b.priority || 'P2'] || 2;
+        if (pA !== pB) return pB - pA;
+        const cA = complexityOrder[a.complexity || 'Medium'] || 2;
+        const cB = complexityOrder[b.complexity || 'Medium'] || 2;
+        return cB - cA;
+      });
+    }
+
+    let assignedCount = 0;
+
+    const updatedTasks = targetTasks.map(task => {
+      if (task.status === 'done') return task;
+      if (!overwriteExisting && task.assignedOfficerIds.length > 0) {
+        // Increment load for already assigned officers
+        task.assignedOfficerIds.forEach(id => {
+          if (officerLoadMap[id] !== undefined) officerLoadMap[id] += 1;
+        });
+        return task;
+      }
+
+      // Helper to compute relevant stat for a task type
+      const getRelevantStat = (off: Officer): number => {
+        if (task.type === 'Infrastructure') return off.stats.infraCompute;
+        if (task.type === 'PostTraining' || task.type === 'Quantization') return off.stats.promptFineTuning;
+        if (task.type === 'SOPDocs') return off.stats.sopDocs;
+        if (task.type === 'SecurityAudit') return off.stats.sopDocs;
+        return off.stats.architecture;
+      };
+
+      // Helper to check trait match
+      const hasMatchingTrait = (off: Officer): boolean => {
+        if (task.type === 'Infrastructure' && off.traits.includes('infra_wizard')) return true;
+        if (task.type === 'PostTraining' && off.traits.includes('prompt_whisperer')) return true;
+        if (task.type === 'SOPDocs' && off.traits.includes('sop_master')) return true;
+        if (task.type === 'LegacyIntegration' && off.traits.includes('agent_architect')) return true;
+        if (off.traits.includes('workaholic')) return true;
+        return false;
+      };
+
+      // Score each officer according to chosen strategy
+      const scoredOfficers = myOfficers.map(off => {
+        const stat = getRelevantStat(off);
+        const currentLoad = officerLoadMap[off.id] || 0;
+        let score = 0;
+
+        switch (strategy) {
+          case 'stat_specialist':
+            score = stat - currentLoad * 15;
+            break;
+
+          case 'trait_synergy':
+            score = stat + (hasMatchingTrait(off) ? 45 : 0) - currentLoad * 15;
+            break;
+
+          case 'energy_balance':
+            score = off.energy * 0.5 + off.loyalty * 0.3 + stat * 0.2 - currentLoad * 25;
+            break;
+
+          case 'rookie_growth':
+            score = (100 - stat) + (off.onboardingPenaltySprints * 30) - currentLoad * 15;
+            break;
+
+          case 'priority_first':
+            score = stat + (hasMatchingTrait(off) ? 20 : 0) - currentLoad * 20;
+            break;
+
+          default:
+            score = stat - currentLoad * 15;
         }
-        return statB - statA;
+
+        return { officer: off, score };
       });
 
-      const picked = sorted.slice(0, Math.min(2, sorted.length)).map(o => o.id);
+      scoredOfficers.sort((a, b) => b.score - a.score);
+
+      const picked = scoredOfficers
+        .slice(0, Math.min(maxOfficersPerTask, scoredOfficers.length))
+        .map(item => item.officer.id);
+
       if (picked.length > 0) {
+        picked.forEach(id => {
+          officerLoadMap[id] = (officerLoadMap[id] || 0) + 1;
+        });
         assignedCount += 1;
-        return { ...task, assignedOfficerIds: picked, status: 'in_progress' as AgileTaskStatus };
+        return {
+          ...task,
+          assignedOfficerIds: picked,
+          status: 'in_progress' as AgileTaskStatus
+        };
       }
       return task;
     });
 
-    set({ tasks: updatedTasks });
+    // Re-order updatedTasks back to original list order by id
+    const taskMap = new Map(updatedTasks.map(t => [t.id, t]));
+    const finalTasks = tasks.map(t => taskMap.get(t.id) || t);
+
+    set({ tasks: finalTasks });
+
+    const strategyNames: Record<AutoAssignStrategy, { ko: string; en: string }> = {
+      stat_specialist: { ko: '🎯 최고 능력치 전문성 우선', en: '🎯 Stat Specialist First' },
+      trait_synergy: { ko: '✨ 특성/특기 시너지 우선', en: '✨ Trait Synergy First' },
+      priority_first: { ko: '🚨 P0/Critical 긴급 우선 집중', en: '🚨 P0/Critical Urgent First' },
+      energy_balance: { ko: '⚡ 에너지/충성도 균형 배분', en: '⚡ Energy & Workload Balance' },
+      rookie_growth: { ko: '🌱 신입/육성 장수 우선배치', en: '🌱 Rookie Onboarding & Growth' }
+    };
+
+    const stratTextKo = strategyNames[strategy]?.ko || strategy;
+    const stratTextEn = strategyNames[strategy]?.en || strategy;
+
     addLog(
       logMsg(
         locale,
-        `🤖 AI 참모 보조: ${assignedCount}개 작업에 에이스 장수를 자동 배치했습니다.`,
-        `🤖 AI Advisor: Auto-assigned top officers to ${assignedCount} tasks.`
+        `🤖 AI 어사인 [전략: ${stratTextKo}]: ${assignedCount}개 작업에 장수를 자동 배치했습니다.`,
+        `🤖 AI Auto-Assign [Strategy: ${stratTextEn}]: Auto-assigned officers to ${assignedCount} task(s).`
       ),
       'success'
     );

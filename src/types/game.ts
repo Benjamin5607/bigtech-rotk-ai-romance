@@ -2,6 +2,19 @@ export type FactionId = 'openai_ms' | 'google_anthropic' | 'meta_llama' | 'niche
 
 export type DifficultyMode = 'easy' | 'normal' | 'hard';
 
+export type AutoAssignStrategy =
+  | 'stat_specialist'  // 최고 능력치 전문성 우선
+  | 'trait_synergy'   // 특성/특기 시너지 우선
+  | 'priority_first'  // P0/Critical 고위험 우선 집중
+  | 'energy_balance'  // 고에너지/충성도 작업량 균등 배분
+  | 'rookie_growth';  // 신입/육성 장수 우선배치
+
+export interface AutoAssignOptions {
+  strategy?: AutoAssignStrategy;
+  maxOfficersPerTask?: number;
+  overwriteExisting?: boolean;
+}
+
 export interface AdvisorRecommendation {
   id: string;
   type: 'gate' | 'assign_officers' | 'gpu_supply' | 'raci' | 'crisis' | 'garrison' | 'chapter';

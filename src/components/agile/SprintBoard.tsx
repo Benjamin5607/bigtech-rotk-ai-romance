@@ -6,7 +6,8 @@ import { OfficerPortrait } from '../common/OfficerPortrait';
 import { RACI_CODE_LABELS, t } from '../../i18n/dictionary';
 import { taskTitle as localizedTaskTitle, taskDesc as localizedTaskDesc } from '../../i18n/content';
 import { PROCESS_GROUPS, DMAIC_STAGES } from '../../data/pmStandards';
-import { Kanban, Plus, UserPlus } from 'lucide-react';
+import { Kanban, Plus, UserPlus, Bot } from 'lucide-react';
+import { AutoAssignModal } from '../common/AutoAssignModal';
 
 export const SprintBoard: React.FC = () => {
   const {
@@ -27,6 +28,7 @@ export const SprintBoard: React.FC = () => {
   const [assignModalTaskId, setAssignModalTaskId] = useState<string | null>(null);
   const [assignRaci, setAssignRaci] = useState<RaciCode>('R');
   const [showNewTaskModal, setShowNewTaskModal] = useState(false);
+  const [showAutoAssignModal, setShowAutoAssignModal] = useState(false);
 
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDesc, setNewTaskDesc] = useState('');
@@ -94,6 +96,19 @@ export const SprintBoard: React.FC = () => {
           <div className="bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-800 text-xs font-mono">
             Sprint <span className="text-amber-400 font-bold">{sprintNumber}</span> ({dayInSprint}/10)
           </div>
+
+          <button
+            onClick={() => {
+              playSound('click');
+              setShowAutoAssignModal(true);
+            }}
+            className="px-3 py-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 font-bold text-xs rounded-lg flex items-center gap-1.5 transition cursor-pointer"
+            title={locale === 'ko' ? 'AI 참모가 전략에 맞춰 장수를 자동 어사인합니다' : 'Auto assign officers using custom strategy'}
+          >
+            <Bot className="w-4 h-4 text-emerald-400" />
+            <span>{locale === 'ko' ? '🤖 자동 어사인 전략' : '🤖 Auto Assign Strategy'}</span>
+          </button>
+
           <button
             onClick={() => {
               playSound('click');
@@ -518,6 +533,11 @@ export const SprintBoard: React.FC = () => {
           </form>
         </div>
       )}
+      {/* Auto Assign Strategy Modal */}
+      <AutoAssignModal
+        isOpen={showAutoAssignModal}
+        onClose={() => setShowAutoAssignModal(false)}
+      />
     </div>
   );
 };
