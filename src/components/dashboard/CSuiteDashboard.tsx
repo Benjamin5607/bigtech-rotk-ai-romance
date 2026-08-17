@@ -14,7 +14,10 @@ import {
   Layers,
   CheckCircle2,
   Lock,
-  ArrowRight
+  ArrowRight,
+  Bot,
+  HelpCircle,
+  BookOpen
 } from 'lucide-react';
 import { playSound } from '../../utils/soundEngine';
 import { ART, FACTION_EMBLEMS } from '../../data/art';
@@ -91,7 +94,19 @@ export const CSuiteDashboard: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              onClick={() => {
+                playSound('click');
+                useGameStore.getState().autoAssignOfficersToTasks();
+              }}
+              className="px-3 py-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 font-bold text-xs rounded-lg flex items-center gap-1.5 transition cursor-pointer"
+              title={locale === 'ko' ? '능력치 우수 장수를 적재적소 과제에 위임합니다' : 'Auto-assign top officers to tasks'}
+            >
+              <Bot className="w-4 h-4" />
+              <span>{locale === 'ko' ? '🤖 장수 과제 자동위임' : '🤖 Auto Assign Tasks'}</span>
+            </button>
+
             <button
               onClick={() => {
                 playSound('click');
@@ -202,11 +217,26 @@ export const CSuiteDashboard: React.FC = () => {
               <Activity className="w-4 h-4 text-amber-400" />
               <h2 className="font-bold text-slate-100 text-sm">{t('waterfall_phase_status', locale)}</h2>
             </div>
-            <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-mono font-bold ${
-              activePhase.status === 'gate_review' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/50 animate-pulse' : 'bg-blue-500/20 text-blue-300 border border-blue-500/40'
-            }`}>
-              {activePhase.status === 'gate_review' ? t('gate_review_waiting', locale) : t('phase_in_progress', locale)}
-            </span>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => {
+                  playSound('click');
+                  useGameStore.getState().autoConfigureRaciMatrix();
+                  useGameStore.getState().autoStationCityGarrisons();
+                }}
+                className="px-2.5 py-1 bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/40 text-[11px] font-bold rounded flex items-center gap-1 transition"
+                title={locale === 'ko' ? 'RACI 매트릭스 및 도성 수비대를 자동으로 편성합니다' : 'Auto-configure RACI & garrisons'}
+              >
+                <Bot className="w-3.5 h-3.5" />
+                <span>{locale === 'ko' ? '조직/내정 자동편성' : 'Auto RACI/Garrison'}</span>
+              </button>
+
+              <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-mono font-bold ${
+                activePhase.status === 'gate_review' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/50 animate-pulse' : 'bg-blue-500/20 text-blue-300 border border-blue-500/40'
+              }`}>
+                {activePhase.status === 'gate_review' ? t('gate_review_waiting', locale) : t('phase_in_progress', locale)}
+              </span>
+            </div>
           </div>
 
           <div>

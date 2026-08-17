@@ -21,7 +21,9 @@ import {
   Network,
   Languages,
   Map,
-  BookOpen
+  BookOpen,
+  HelpCircle,
+  BookMarked
 } from 'lucide-react';
 import { playSound } from '../../utils/soundEngine';
 import { FACTION_EMBLEMS } from '../../data/art';
@@ -44,6 +46,11 @@ export const HeaderNav: React.FC = () => {
     togglePause,
     setGameSpeed,
     setViewMode,
+    difficultyMode,
+    setDifficultyMode,
+    setShowGuideModal,
+    setShowGlossaryModal,
+    advanceSprint,
     selectScenario
   } = useGameStore();
 
@@ -126,6 +133,44 @@ export const HeaderNav: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-3">
+          {/* Difficulty mode selector */}
+          <select
+            value={difficultyMode}
+            onChange={e => {
+              playSound('click');
+              setDifficultyMode(e.target.value as any);
+            }}
+            className="bg-slate-800 text-slate-200 text-[11px] font-bold border border-slate-700 rounded px-2 py-1 focus:outline-none cursor-pointer"
+            title={locale === 'ko' ? '게임 난이도 선택' : 'Difficulty Mode'}
+          >
+            <option value="easy">{locale === 'ko' ? '🌱 입문 (쉬움)' : '🌱 Easy'}</option>
+            <option value="normal">{locale === 'ko' ? '⚖️ 정통 (보통)' : '⚖️ Normal'}</option>
+            <option value="hard">{locale === 'ko' ? '🔥 하드코어 (어려움)' : '🔥 Hard'}</option>
+          </select>
+
+          {/* Quick Guide & Glossary buttons */}
+          <button
+            onClick={() => {
+              playSound('click');
+              setShowGuideModal(true);
+            }}
+            className="px-2 py-1 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 rounded text-[11px] font-bold flex items-center gap-1 transition"
+          >
+            <HelpCircle className="w-3.5 h-3.5" />
+            <span>{locale === 'ko' ? '입문 가이드' : 'Guide'}</span>
+          </button>
+
+          <button
+            onClick={() => {
+              playSound('click');
+              setShowGlossaryModal(true);
+            }}
+            className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded text-[11px] font-bold flex items-center gap-1 transition"
+          >
+            <BookMarked className="w-3.5 h-3.5 text-cyan-400" />
+            <span>{locale === 'ko' ? 'PM 용어집' : 'Glossary'}</span>
+          </button>
+
           {/* Language toggle */}
           <div className="flex items-center gap-1 bg-slate-800 p-1 rounded-lg border border-slate-700">
             <Languages className="w-3.5 h-3.5 text-amber-400 ml-1" />
@@ -184,6 +229,16 @@ export const HeaderNav: React.FC = () => {
             >
               <FastForward className="w-3.5 h-3.5 text-amber-400" />
               <span>{gameSpeed}x</span>
+            </button>
+            <button
+              onClick={() => {
+                playSound('click');
+                advanceSprint();
+              }}
+              className="px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[10px] font-bold"
+              title={locale === 'ko' ? '1스프린트(10일)를 빠르게 스킵합니다' : 'Fast forward 1 Sprint (10 days)'}
+            >
+              ⏩ +1 Sprint
             </button>
             <button
               onClick={() => setMuted(!muted)}

@@ -1,5 +1,20 @@
 export type FactionId = 'openai_ms' | 'google_anthropic' | 'meta_llama' | 'niche_startups';
 
+export type DifficultyMode = 'easy' | 'normal' | 'hard';
+
+export interface AdvisorRecommendation {
+  id: string;
+  type: 'gate' | 'assign_officers' | 'gpu_supply' | 'raci' | 'crisis' | 'garrison' | 'chapter';
+  titleKo: string;
+  titleEn: string;
+  descriptionKo: string;
+  descriptionEn: string;
+  actionTextKo: string;
+  actionTextEn: string;
+  targetView?: 'csuite' | 'officers' | 'waterfall' | 'agile' | 'worldmap' | 'tianxia' | 'campaign' | 'raci' | 'crisis';
+  actionType: 'pass_gate' | 'auto_assign_tasks' | 'auto_raci' | 'auto_garrison' | 'nav_gpu' | 'nav_crisis';
+}
+
 export interface OfficerStats {
   architecture: number;      // 아키텍처/설계 (1-100)
   promptFineTuning: number;  // 프롬프트/파인튜닝/RLHF (1-100)

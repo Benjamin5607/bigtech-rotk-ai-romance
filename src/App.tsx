@@ -11,6 +11,7 @@ import { CampaignChronicle } from './components/campaign/CampaignChronicle';
 import { RaciMatrix } from './components/pm/RaciMatrix';
 import { CrisisPlaybookPanel } from './components/pm/CrisisPlaybookPanel';
 import { EventModal } from './components/events/EventModal';
+import { GuideAndGlossaryModals } from './components/common/GuideAndGlossaryModals';
 import { TitleScreen } from './components/title/TitleScreen';
 import confetti from 'canvas-confetti';
 import { Trophy, RefreshCw, AlertCircle } from 'lucide-react';
@@ -85,6 +86,7 @@ export const App: React.FC = () => {
       </main>
 
       <EventModal />
+      <GuideAndGlossaryModals />
 
       {/* Victory Screen Overlay */}
       {gameStatus === 'victory' && (

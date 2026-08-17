@@ -38,6 +38,7 @@ import {
   templateToTask,
   OPEN_TASK_TARGET
 } from '../data/taskBacklog';
+import { DifficultyMode } from '../types/game';
 
 function logMsg(locale: Locale, ko: string, en: string): string {
   return locale === 'en' ? en : ko;
@@ -97,6 +98,9 @@ interface GameStoreState {
   logs: GameLog[];
   viewMode: ViewMode;
   gameStatus: 'playing' | 'victory' | 'game_over';
+  difficultyMode: DifficultyMode;
+  showGuideModal: boolean;
+  showGlossaryModal: boolean;
 
   /** ROTK strategic layer */
   provinces: City[];
@@ -122,6 +126,14 @@ interface GameStoreState {
   buyGPU: (gpuType: 'H100' | 'Blackwell', quantity: number, costM: number) => boolean;
   addLog: (message: string, type?: GameLog['type']) => void;
   resetGame: () => void;
+
+  setDifficultyMode: (mode: DifficultyMode) => void;
+  setShowGuideModal: (show: boolean) => void;
+  setShowGlossaryModal: (show: boolean) => void;
+  autoAssignOfficersToTasks: () => { count: number };
+  autoConfigureRaciMatrix: () => { count: number };
+  autoStationCityGarrisons: () => { count: number };
+  advanceSprint: () => void;
 
   setWorkPackageRaci: (wpId: string, officerId: string, code: RaciCode | null) => void;
   addWorkPackage: (wp: Omit<WorkPackage, 'id' | 'raci'>) => void;
@@ -216,6 +228,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   ],
   viewMode: 'csuite',
   gameStatus: 'playing',
+  difficultyMode: 'easy',
+  showGuideModal: false,
+  showGlossaryModal: false,
   ...initStrategicState(),
 
   setLocale: (locale) => set({ locale }),
@@ -261,6 +276,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         }
       ],
       gameStatus: 'playing',
+      difficultyMode: get().difficultyMode || 'easy',
+      showGuideModal: false,
+      showGlossaryModal: false,
       ...initStrategicState()
     });
   },
@@ -339,7 +357,19 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     ).length;
     const warBurnBonusK = atWarCount * 15;
 
-    const totalDailyBurnK = playerFac.dailyBurnRate + dailySalaryTotalK + warBurnBonusK;
+    // Difficulty scaling: Easy gives burn discount + points boost, Hard increases burn
+    const difficulty = get().difficultyMode || 'easy';
+    let dailyBurnMultiplier = 1.0;
+    let taskProgressMultiplier = 1.0;
+    if (difficulty === 'easy') {
+      dailyBurnMultiplier = 0.6;
+      taskProgressMultiplier = 1.5;
+    } else if (difficulty === 'hard') {
+      dailyBurnMultiplier = 1.3;
+      taskProgressMultiplier = 0.85;
+    }
+
+    const totalDailyBurnK = (playerFac.dailyBurnRate + dailySalaryTotalK + warBurnBonusK) * dailyBurnMultiplier;
     playerFac.capitalRunway -= totalDailyBurnK / 1000;
 
     if (playerFac.capitalRunway <= 0) {
@@ -394,7 +424,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         if (off.traits.includes('infra_wizard') && task.type === 'Infrastructure') points *= 1.25;
         if (off.traits.includes('agent_architect') && task.type === 'LegacyIntegration') points *= 1.3;
 
-        dailyPointsGenerated += points;
+        dailyPointsGenerated += points * taskProgressMultiplier;
       });
 
       // Readiness bonus from matching crisis playbook readiness
@@ -495,7 +525,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     }
 
     let triggeredEvent: RiskEvent | null = null;
-    if (Math.random() < 0.05) {
+    const eventChance = difficulty === 'easy' ? 0.02 : difficulty === 'hard' ? 0.08 : 0.05;
+    if (Math.random() < eventChance) {
       const randomEvt = RISK_EVENTS[Math.floor(Math.random() * RISK_EVENTS.length)];
       triggeredEvent = randomEvt;
       get().addLog(
@@ -1225,5 +1256,128 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   resetGame: () => {
     const { selectScenario, currentScenarioId } = get();
     selectScenario(currentScenarioId);
+  },
+
+  setDifficultyMode: (mode) => set({ difficultyMode: mode }),
+  setShowGuideModal: (show) => set({ showGuideModal: show }),
+  setShowGlossaryModal: (show) => set({ showGlossaryModal: show }),
+
+  autoAssignOfficersToTasks: () => {
+    const { tasks, officers, playerFactionId, locale, addLog } = get();
+    const myOfficers = Object.values(officers).filter(o => o.factionId === playerFactionId && !o.burnout);
+    if (myOfficers.length === 0) return { count: 0 };
+
+    let assignedCount = 0;
+    const updatedTasks = tasks.map(task => {
+      if (task.status === 'done' || task.assignedOfficerIds.length > 0) return task;
+
+      // Match best stat for task type
+      const sorted = [...myOfficers].sort((a, b) => {
+        let statA = a.stats.architecture;
+        let statB = b.stats.architecture;
+        if (task.type === 'Infrastructure') {
+          statA = a.stats.infraCompute;
+          statB = b.stats.infraCompute;
+        } else if (task.type === 'PostTraining' || task.type === 'Quantization') {
+          statA = a.stats.promptFineTuning;
+          statB = b.stats.promptFineTuning;
+        } else if (task.type === 'SOPDocs') {
+          statA = a.stats.sopDocs;
+          statB = b.stats.sopDocs;
+        } else if (task.type === 'SecurityAudit') {
+          statA = a.stats.orgComm;
+          statB = b.stats.orgComm;
+        }
+        return statB - statA;
+      });
+
+      const picked = sorted.slice(0, Math.min(2, sorted.length)).map(o => o.id);
+      if (picked.length > 0) {
+        assignedCount += 1;
+        return { ...task, assignedOfficerIds: picked, status: 'in_progress' as AgileTaskStatus };
+      }
+      return task;
+    });
+
+    set({ tasks: updatedTasks });
+    addLog(
+      logMsg(
+        locale,
+        `🤖 AI 참모 보조: ${assignedCount}개 작업에 에이스 장수를 자동 배치했습니다.`,
+        `🤖 AI Advisor: Auto-assigned top officers to ${assignedCount} tasks.`
+      ),
+      'success'
+    );
+    return { count: assignedCount };
+  },
+
+  autoConfigureRaciMatrix: () => {
+    const { workPackages, officers, playerFactionId, locale, addLog } = get();
+    const myOfficers = Object.values(officers).filter(o => o.factionId === playerFactionId);
+    if (myOfficers.length === 0) return { count: 0 };
+
+    let configuredCount = 0;
+    const updated = workPackages.map(wp => {
+      const hasA = wp.raci.some(r => r.code === 'A');
+      if (hasA) return wp;
+
+      // Pick top architecture/leadership officer for Accountable
+      const best = [...myOfficers].sort((a, b) => (b.stats.architecture + b.stats.orgComm) - (a.stats.architecture + a.stats.orgComm))[0];
+      const second = [...myOfficers].sort((a, b) => b.stats.infraCompute - a.stats.infraCompute)[0];
+
+      const newRaci = [...wp.raci];
+      if (best) newRaci.push({ officerId: best.id, code: 'A' });
+      if (second && second.id !== best?.id) newRaci.push({ officerId: second.id, code: 'R' });
+
+      configuredCount += 1;
+      return { ...wp, raci: newRaci };
+    });
+
+    set({ workPackages: updated });
+    addLog(
+      logMsg(
+        locale,
+        `🤖 AI 참모 보조: ${configuredCount}개 워크패키지에 RACI 매트릭스 책임을 자동 구성했습니다.`,
+        `🤖 AI Advisor: Auto-configured RACI roles for ${configuredCount} work packages.`
+      ),
+      'success'
+    );
+    return { count: configuredCount };
+  },
+
+  autoStationCityGarrisons: () => {
+    const { provinces, officers, playerFactionId, locale, addLog } = get();
+    const myOfficers = Object.values(officers).filter(o => o.factionId === playerFactionId);
+    if (myOfficers.length === 0) return { count: 0 };
+
+    let stationedCount = 0;
+    const updatedProvinces = provinces.map(city => {
+      if (city.ownerFactionId !== playerFactionId || city.garrisonOfficerIds.length > 0) return city;
+      const unassigned = myOfficers.find(o => !o.cityId);
+      if (unassigned) {
+        stationedCount += 1;
+        unassigned.cityId = city.id;
+        return { ...city, garrisonOfficerIds: [unassigned.id] };
+      }
+      return city;
+    });
+
+    set({ provinces: updatedProvinces });
+    addLog(
+      logMsg(
+        locale,
+        `🤖 AI 참모 보조: ${stationedCount}개 거점에 수비대 장수를 자동 배치했습니다.`,
+        `🤖 AI Advisor: Auto-stationed officers to ${stationedCount} garrisons.`
+      ),
+      'info'
+    );
+    return { count: stationedCount };
+  },
+
+  advanceSprint: () => {
+    const { advanceDay } = get();
+    for (let i = 0; i < 10; i++) {
+      advanceDay();
+    }
   }
 }));
